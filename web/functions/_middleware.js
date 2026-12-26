@@ -12,6 +12,8 @@ export async function onRequest({ request, env, next }) {
   if (env.DEV_NO_AUTH === "1" && new URL(request.url).hostname === "localhost") return next();
   // podcasti-feed ja teemade link kontrollivad ise salajast võtit (functions/feed, functions/teemad)
   if (/^\/(feed|teemad)\//.test(new URL(request.url).pathname)) return next();
+  // Apple Podcasts laeb kanali kaanepildi ilma Basic Authita
+  if (new URL(request.url).pathname === "/podcast-cover.jpg") return next();
   if (!env.AUTH_USER || !env.AUTH_PASS) {
     return new Response("AUTH_USER / AUTH_PASS pole seadistatud", { status: 503 });
   }
