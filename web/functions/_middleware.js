@@ -11,6 +11,8 @@ export async function onRequest({ request, env, next }) {
   if (/^\/(feed|teemad|mcp)\//.test(pathname)) return next();
   // MCP-kliendid otsivad siit OAuthi seadeid; 401 jätaks mulje, et vaja on sisselogimist
   if (pathname.startsWith("/.well-known/")) return new Response("not found", { status: 404 });
+  // Apple Podcasts laeb kanali kaanepildi ilma Basic Authita
+  if (new URL(request.url).pathname === "/podcast-cover.jpg") return next();
   if (!env.AUTH_USER || !env.AUTH_PASS) {
     return new Response("AUTH_USER / AUTH_PASS pole seadistatud", { status: 503 });
   }

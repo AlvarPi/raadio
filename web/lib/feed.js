@@ -20,6 +20,16 @@ export function chapters(topics) {
 }
 const hash = (s) => [...s].reduce((h, c) => (Math.imul(h, 31) + c.codePointAt(0)) >>> 0, 7).toString(16);
 
+/** Apple Podcasts ei armasta WebP-d; paki CDN-i format(webp) lahti originaal-PNG/JPEG peale. */
+export function podcastArtUrl(url) {
+  if (!url) return null;
+  let u = String(url);
+  const m = u.match(/\/(https?:\/\/.+)$/i);
+  if (m) u = m[1];
+  u = u.replace(/format\(webp\)/gi, "format(jpeg)");
+  return u;
+}
+
 // recs: rec/*.json metaandmed; topics: topics.json; slug: "koik" või saate slug
 export function buildFeed(recs, { base, token, slug, name, topics }) {
   const all = slug === "koik";
@@ -28,7 +38,11 @@ export function buildFeed(recs, { base, token, slug, name, topics }) {
     .sort((a, b) => b.start.localeCompare(a.start));
   const first = items[0];
   const title = all ? "Raadiosalvesti" : `${first?.show || name || "Saade"} (Raadiosalvesti)`;
-  const image = all ? null : items.find((r) => r.thumbnail)?.thumbnail;
+  // Kanali kaanepilt: alati (iPhone Podcasts näitab channel artwork'i).
+  // koik.xml → stabiilne /podcast-cover.jpg; üksik saade → saate thumbnail (PNG/JPEG).
+  const cover = `${base}/podcast-cover.jpg`;
+  const showThumb = podcastArtUrl(items.find((r) => r.thumbnail)?.thumbnail);
+  const image = all ? cover : (showThumb || cover);
   const self = `${base}/feed/${token}/${slug}.xml`;
   const body = items.map((r) => {
     const t = `${all ? r.show + " · " : ""}${when(r.start)}${r.parts > 1 ? ` · osa ${r.part}/${r.parts}` : ""}${r.incomplete ? " (katkestatud)" : ""}`;
@@ -42,7 +56,7 @@ export function buildFeed(recs, { base, token, slug, name, topics }) {
   <guid isPermaLink="false">${x(r.key)}</guid>
   <pubDate>${new Date(r.start).toUTCString()}</pubDate>
   <enclosure url="${x(`${base}/feed/${token}/audio/${r.key}`)}" length="${r.size || 0}" type="audio/mpeg"/>
-  <itunes:duration>${hms(r.duration)}</itunes:duration>${r.thumbnail ? `\n  <itunes:image href="${x(r.thumbnail)}"/>` : ""}${ch.length ? `\n  <podcast:chapters url="${x(chUrl)}" type="application/json+chapters"/>` : ""}
+  <itunes:duration>${hms(r.duration)}</itunes:duration>\n  <itunes:image href="${x(podcastArtUrl(r.thumbnail) || cover)}"/>${ch.length ? `\n  <podcast:chapters url="${x(chUrl)}" type="application/json+chapters"/>` : ""}
 </item>`;
   }).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -53,8 +67,11 @@ export function buildFeed(recs, { base, token, slug, name, topics }) {
 <atom:link href="${x(self)}" rel="self" type="application/rss+xml"/>
 <description>Isiklikud raadiosalvestused – privaatne feed, ära jaga.</description>
 <language>et</language>
+<itunes:author>Raadiosalvesti</itunes:author>
 <itunes:block>Yes</itunes:block>
-<itunes:explicit>false</itunes:explicit>${image ? `\n<itunes:image href="${x(image)}"/>\n<image><url>${x(image)}</url><title>${x(title)}</title><link>${x(base)}</link></image>` : ""}
+<itunes:explicit>false</itunes:explicit>
+<itunes:image href="${x(image)}"/>
+<image><url>${x(image)}</url><title>${x(title)}</title><link>${x(base)}</link></image>
 ${body}
 </channel>
 </rss>`;
